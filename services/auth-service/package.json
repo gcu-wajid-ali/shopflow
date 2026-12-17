@@ -1,0 +1,22 @@
+{
+  "name": "@shopflow/auth-service",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && cp src/migrate.sql dist/migrate.sql",
+    "dev": "node --env-file=../../.env --import tsx src/index.ts",
+    "start": "node --env-file=../../.env dist/index.js"
+  },
+  "dependencies": {
+    "@shopflow/shared": "*",
+    "bcryptjs": "^2.4.3",
+    "@codegenie/serverless-express": "^4.16.0",
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/express": "^5.0.0",
+    "tsx": "^4.19.2"
+  }
+}

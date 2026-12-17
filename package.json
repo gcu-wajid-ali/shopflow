@@ -1,0 +1,27 @@
+{
+  "name": "shopflow",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ShopFlow — a TypeScript microservices demo monorepo",
+  "license": "MIT",
+  "author": "Wajid Ali",
+  "workspaces": [
+    "packages/*",
+    "services/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @shopflow/shared && npm run build --workspaces --if-present",
+    "typecheck": "npm run build",
+    "dev:auth": "npm run dev -w @shopflow/auth-service",
+    "dev:catalog": "npm run dev -w @shopflow/catalog-service",
+    "dev:cart": "npm run dev -w @shopflow/cart-service",
+    "dev:orders": "npm run dev -w @shopflow/order-service",
+    "dev:notify": "npm run dev -w @shopflow/notification-service",
+    "dev:all": "concurrently -n auth,catalog,cart,orders,notify -c blue,green,yellow,magenta,cyan \"npm run dev:auth\" \"npm run dev:catalog\" \"npm run dev:cart\" \"npm run dev:orders\" \"npm run dev:notify\""
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.147",
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3"
+  }
+}

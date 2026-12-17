@@ -1,0 +1,181 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: ShopFlow — HTTP API (v2) routing to five Express Lambda functions
+
+Parameters:
+  DatabaseUrl:
+    Type: String
+    NoEcho: true
+    Description: PostgreSQL connection string for managed Postgres (Neon, RDS, etc.)
+  JwtSecret:
+    Type: String
+    NoEcho: true
+    Description: Secret for signing JWTs (match across all services)
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Architectures:
+      - arm64
+    Timeout: 29
+    MemorySize: 512
+    Environment:
+      Variables:
+        DATABASE_URL: !Ref DatabaseUrl
+        JWT_SECRET: !Ref JwtSecret
+        NODE_OPTIONS: --enable-source-maps
+
+Resources:
+  ShopFlowHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      CorsConfiguration:
+        AllowOrigins:
+          - "*"
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          - OPTIONS
+        AllowHeaders:
+          - Authorization
+          - Content-Type
+
+  AuthFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      Handler: lambda.handler
+      CodeUri: ../services/auth-service/
+      Description: ShopFlow auth-service (register, login, me)
+      Environment:
+        Variables:
+          SERVICE_BASE_PATH: /auth
+      Events:
+        AuthRoot:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopFlowHttpApi
+            Path: /auth
+            Method: ANY
+        AuthProxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopFlowHttpApi
+            Path: /auth/{proxy+}
+            Method: ANY
+
+  CatalogFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      Handler: lambda.handler
+      CodeUri: ../services/catalog-service/
+      Description: ShopFlow catalog-service (products)
+      Environment:
+        Variables:
+          SERVICE_BASE_PATH: /catalog
+      Events:
+        CatalogRoot:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopFlowHttpApi
+            Path: /catalog
+            Method: ANY
+        CatalogProxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopFlowHttpApi
+            Path: /catalog/{proxy+}
+            Method: ANY
+
+  CartFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      Handler: lambda.handler
+      CodeUri: ../services/cart-service/
+      Description: ShopFlow cart-service (JWT required)
+      Environment:
+        Variables:
+          SERVICE_BASE_PATH: /cart
+          CATALOG_SERVICE_URL: !Sub "https://${ShopFlowHttpApi}.execute-api.${AWS::Region}.amazonaws.com/catalog"
+      Events:
+        CartRoot:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopFlowHttpApi
+            Path: /cart
+            Method: ANY
+        CartProxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopFlowHttpApi
+            Path: /cart/{proxy+}
+            Method: ANY
+
+  OrderFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      Handler: lambda.handler
+      CodeUri: ../services/order-service/
+      Description: ShopFlow order-service (checkout from cart)
+      Environment:
+        Variables:
+          SERVICE_BASE_PATH: /orders
+          CART_SERVICE_URL: !Sub "https://${ShopFlowHttpApi}.execute-api.${AWS::Region}.amazonaws.com/cart"
+          NOTIFICATION_SERVICE_URL: !Sub "https://${ShopFlowHttpApi}.execute-api.${AWS::Region}.amazonaws.com/notify"
+      Events:
+        OrdersRoot:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopFlowHttpApi
+            Path: /orders
+            Method: ANY
+        OrdersProxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopFlowHttpApi
+            Path: /orders/{proxy+}
+            Method: ANY
+
+  NotificationFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      Handler: lambda.handler
+      CodeUri: ../services/notification-service/
+      Description: ShopFlow notification-service
+      Environment:
+        Variables:
+          SERVICE_BASE_PATH: /notify
+      Events:
+        NotifyRoot:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopFlowHttpApi
+            Path: /notify
+            Method: ANY
+        NotifyProxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopFlowHttpApi
+            Path: /notify/{proxy+}
+            Method: ANY
+
+Outputs:
+  HttpApiUrl:
+    Description: Public ShopFlow API base URL
+    Value: !Sub "https://${ShopFlowHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  HttpApiId:
+    Description: API Gateway HTTP API identifier
+    Value: !Ref ShopFlowHttpApi
