@@ -11,6 +11,10 @@ Parameters:
     Type: String
     NoEcho: true
     Description: Secret for signing JWTs (match across all services)
+  InternalServiceSecret:
+    Type: String
+    NoEcho: true
+    Description: Shared secret for trusted service-to-service calls (order → notify)
 
 Globals:
   Function:
@@ -23,6 +27,7 @@ Globals:
       Variables:
         DATABASE_URL: !Ref DatabaseUrl
         JWT_SECRET: !Ref JwtSecret
+        INTERNAL_SERVICE_SECRET: !Ref InternalServiceSecret
         NODE_OPTIONS: --enable-source-maps
 
 Resources:

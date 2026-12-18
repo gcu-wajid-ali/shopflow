@@ -42,6 +42,11 @@ export function getJwtSecret(): string {
   return requireEnv("JWT_SECRET");
 }
 
+/** Shared secret for trusted service-to-service calls (e.g. order → notify). */
+export function getInternalServiceSecret(): string {
+  return requireEnv("INTERNAL_SERVICE_SECRET");
+}
+
 export function getServiceBasePath(): string {
   const base = optionalEnv("SERVICE_BASE_PATH", "");
   if (!base) return "";

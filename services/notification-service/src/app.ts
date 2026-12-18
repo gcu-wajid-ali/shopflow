@@ -5,6 +5,7 @@ import {
   getServiceBasePath,
   notifyBodySchema,
   requireAuth,
+  requireInternalSecret,
   sendError,
   validateBody,
   verifyDatabaseConnection,
@@ -57,7 +58,11 @@ export function createApp(): express.Application {
     res.json({ status: "ok", service: "notification-service" });
   });
 
-  app.post(["/notify", "/"], validateBody(notifyBodySchema), async (req, res, next) => {
+  app.post(
+    ["/notify", "/"],
+    requireInternalSecret(),
+    validateBody(notifyBodySchema),
+    async (req, res, next) => {
     try {
       await ensureReady();
       const { userId, orderId, message, channel } = req.body;
@@ -73,7 +78,8 @@ export function createApp(): express.Application {
     } catch (err) {
       next(err);
     }
-  });
+  },
+  );
 
   app.get("/notifications", requireAuth(), async (req: AuthenticatedRequest, res, next) => {
     try {

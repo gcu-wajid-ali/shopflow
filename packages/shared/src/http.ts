@@ -1,7 +1,9 @@
 import type { Request, Response, NextFunction, RequestHandler } from "express";
 import { ZodError, type ZodSchema } from "zod";
 import { extractBearerToken, verifyToken, type JwtPayload } from "./jwt.js";
-import { getJwtSecret } from "./env.js";
+import { getInternalServiceSecret, getJwtSecret } from "./env.js";
+
+export const INTERNAL_SECRET_HEADER = "x-internal-service-secret";
 
 export function sendError(res: Response, status: number, message: string): void {
   res.status(status).json({ error: message });
@@ -39,5 +41,27 @@ export function requireAuth(): RequestHandler {
     } catch {
       sendError(res, 401, "Invalid or expired token.");
     }
+  };
+}
+
+/**
+ * Allows only callers that know INTERNAL_SERVICE_SECRET.
+ * Used for internal routes such as POST /notify (not for end users).
+ */
+export function requireInternalSecret(): RequestHandler {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    let expected: string;
+    try {
+      expected = getInternalServiceSecret();
+    } catch {
+      sendError(res, 503, "INTERNAL_SERVICE_SECRET is not configured.");
+      return;
+    }
+    const provided = req.header(INTERNAL_SECRET_HEADER)?.trim() ?? "";
+    if (!provided || provided !== expected) {
+      sendError(res, 403, "Forbidden. Internal service credential required.");
+      return;
+    }
+    next();
   };
 }

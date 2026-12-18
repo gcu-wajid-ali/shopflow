@@ -1,8 +1,10 @@
 import express from "express";
 import {
   getDatabaseUrl,
+  getInternalServiceSecret,
   getPool,
   getServiceBasePath,
+  INTERNAL_SECRET_HEADER,
   optionalEnv,
   requireAuth,
   sendError,
@@ -52,7 +54,10 @@ async function notifyOrderPlaced(userId: string, orderId: string, totalPence: nu
   try {
     const res = await fetch(`${notifyUrl}/notify`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        [INTERNAL_SECRET_HEADER]: getInternalServiceSecret(),
+      },
       body: JSON.stringify({ userId, orderId, message, channel: "email" }),
     });
     if (!res.ok) {

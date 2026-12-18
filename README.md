@@ -45,10 +45,48 @@ Each service runs idempotent SQL migrations for **its own schema** on startup. I
 **Inter-service communication**
 
 - **cart-service** calls **catalog-service** over HTTP to enrich line items with name and price.
-- **order-service** reads the user’s cart via **cart-service**, persists an order, clears the cart, then **POST**s to **notification-service** `/notify` (fire-and-forget).
+- **order-service** reads the user’s cart via **cart-service**, persists an order, clears the cart, then **POST**s to **notification-service** `/notify` (fire-and-forget) with header `X-Internal-Service-Secret`.
+- `POST /notify` rejects callers without a matching `INTERNAL_SERVICE_SECRET` (**403**). Users list their own notifications with a JWT on `GET /notifications`.
 - Locally, services use `http://localhost:300x`. Behind API Gateway, SAM sets `*_SERVICE_URL` to the same API’s public paths.
 
 Shared code lives in `packages/shared` (Zod schemas, JWT helpers, env validation, Postgres pool).
+
+## Auth and authorisation
+
+API Gateway (or localhost ports) only **routes**. Each microservice validates credentials itself.
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant Gateway as API_Gateway_or_localhost
+  participant Auth as auth_service
+  participant Orders as order_service
+  participant Notify as notification_service
+  participant DB as Postgres
+
+  Client->>Gateway: POST /auth/login
+  Gateway->>Auth: forward
+  Auth->>DB: bcrypt check
+  Auth-->>Client: JWT
+
+  Client->>Gateway: POST /orders + Bearer JWT
+  Gateway->>Orders: forward
+  Orders->>Orders: requireAuth verifies JWT
+  Orders->>DB: insert order for JWT.sub
+  Orders->>Notify: POST /notify + X-Internal-Service-Secret
+  Notify->>Notify: requireInternalSecret
+  Notify->>DB: insert notification
+  Orders-->>Client: order created
+
+  Note over Client,Notify: Random caller without JWT cannot hit /orders. Without internal secret cannot hit POST /notify.
+```
+
+| Concern | Mechanism |
+| --- | --- |
+| Who is the user? | Login → JWT (`JWT_SECRET`) |
+| Protected user APIs | `requireAuth()` + SQL `WHERE user_id = jwt.sub` |
+| Internal-only notify | `requireInternalSecret()` + `X-Internal-Service-Secret` |
+| Gateway role | Route only — does not validate JWT in this project |
 
 ## Prerequisites
 
@@ -69,7 +107,7 @@ psql "$DATABASE_URL" -f sql/init.sql
 
 ```bash
 cp .env.example .env
-# Edit DATABASE_URL and JWT_SECRET
+# Edit DATABASE_URL, JWT_SECRET, and INTERNAL_SERVICE_SECRET
 ```
 
 If `DATABASE_URL` is missing or the database is unreachable, each service exits on startup with a clear error message.
@@ -153,6 +191,7 @@ Guided deploy will prompt for:
 
 - **DatabaseUrl** — your managed Postgres connection string (not committed)
 - **JwtSecret** — shared signing secret (not committed)
+- **InternalServiceSecret** — service-to-service secret for `POST /notify` (not committed)
 
 After deploy, note the **HttpApiUrl** output.
 
