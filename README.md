@@ -117,6 +117,7 @@ If `DATABASE_URL` is missing or the database is unreachable, each service exits 
 ```bash
 npm install
 npm run build
+npm test
 ```
 
 Run one service:
@@ -221,7 +222,7 @@ shopflow/
 ├── services/            # Five Express apps + lambda handlers
 ├── sql/init.sql         # One-off schema bootstrap
 ├── infra/               # template.yaml + SAM Makefile build
-└── .github/workflows/   # install + build on CI
+└── .github/workflows/   # install, build, and unit tests on CI
 ```
 
 ## Licence

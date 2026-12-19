@@ -12,6 +12,7 @@
   "scripts": {
     "build": "npm run build -w @shopflow/shared && npm run build --workspaces --if-present",
     "typecheck": "npm run build",
+    "test": "npm run build -w @shopflow/shared && node --test packages/shared/test/*.test.mjs",
     "dev:auth": "npm run dev -w @shopflow/auth-service",
     "dev:catalog": "npm run dev -w @shopflow/catalog-service",
     "dev:cart": "npm run dev -w @shopflow/cart-service",
